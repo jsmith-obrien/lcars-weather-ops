@@ -17,90 +17,43 @@ extension Color {
 
 struct WeatherPanelView: View {
     @ObservedObject var service: WeatherService
+    @State private var showingLocationSearch = false
+    @State private var locationQuery = ""
 
     var body: some View {
         VStack(spacing: 0) {
-            // LCARS top bar
             lcarsHeader
 
-            // Orange divider
             Rectangle()
                 .fill(Color.lcarsOrange)
                 .frame(height: 3)
                 .padding(.horizontal, 8)
 
-            // Current conditions hero
             currentConditionsView
                 .padding(.horizontal, 12)
                 .padding(.top, 10)
                 .padding(.bottom, 8)
 
-            // Thin divider
             Rectangle()
                 .fill(Color.lcarsOrange.opacity(0.3))
                 .frame(height: 1)
                 .padding(.horizontal, 12)
 
-            // 7-day forecast
-            if service.forecast.isEmpty {
-                VStack(spacing: 8) {
-                    Spacer()
-                    if service.isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(.lcarsOrange)
-                        Text("LOADING FORECAST...")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.lcarsOrange.opacity(0.5))
-                    } else if let error = service.errorMessage {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 24))
-                            .foregroundStyle(Color.lcarsRed)
-                        Text(error.uppercased())
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.lcarsRed)
-                    }
-                    Spacer()
-                }
-                .frame(minHeight: 100)
+            if showingLocationSearch {
+                locationSearchView
             } else {
-                VStack(spacing: 0) {
-                    // Forecast header
-                    HStack {
-                        Text("7-DAY FORECAST")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Color.lcarsPink)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 6)
-                    .padding(.bottom, 2)
-
-                    ForEach(service.forecast) { day in
-                        ForecastDayRow(day: day, tempRange: globalTempRange)
-                        if day.id != service.forecast.last?.id {
-                            Rectangle()
-                                .fill(Color.lcarsPurple.opacity(0.15))
-                                .frame(height: 1)
-                                .padding(.horizontal, 14)
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
+                forecastView
             }
 
-            // Bottom divider
             Rectangle()
                 .fill(Color.lcarsOrange.opacity(0.3))
                 .frame(height: 1)
                 .padding(.horizontal, 12)
 
-            // Footer
             footerView
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
 
-            // LCARS bottom bar
             lcarsFooterBar
         }
         .frame(width: 340)
@@ -111,7 +64,6 @@ struct WeatherPanelView: View {
 
     private var lcarsHeader: some View {
         HStack(spacing: 0) {
-            // Orange elbow
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color.lcarsOrange)
                 .frame(width: 60, height: 36)
@@ -134,7 +86,6 @@ struct WeatherPanelView: View {
 
             Spacer()
 
-            // Status pill
             RoundedRectangle(cornerRadius: 6)
                 .fill(statusPillColor)
                 .frame(width: 55, height: 36)
@@ -165,14 +116,12 @@ struct WeatherPanelView: View {
 
     private var currentConditionsView: some View {
         HStack(spacing: 12) {
-            // Big weather icon
             Image(systemName: WeatherCondition.symbol(for: service.currentCode, isDay: service.isDay))
                 .font(.system(size: 32))
                 .foregroundStyle(lcarsIconColor)
                 .frame(width: 40)
 
             VStack(alignment: .leading, spacing: 2) {
-                // Temperature
                 HStack(alignment: .top, spacing: 1) {
                     Text(service.currentTemp.map { "\($0)" } ?? "—")
                         .font(.system(size: 36, weight: .light, design: .monospaced))
@@ -183,7 +132,6 @@ struct WeatherPanelView: View {
                         .offset(y: 4)
                 }
 
-                // Condition description
                 Text(WeatherCondition.description(for: service.currentCode).uppercased())
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
                     .foregroundStyle(Color.lcarsTan.opacity(0.7))
@@ -191,7 +139,6 @@ struct WeatherPanelView: View {
 
             Spacer()
 
-            // Today's high/low
             if let today = service.forecast.first {
                 VStack(alignment: .trailing, spacing: 3) {
                     HStack(spacing: 4) {
@@ -215,13 +162,166 @@ struct WeatherPanelView: View {
         }
     }
 
+    // MARK: - Forecast
+
+    private var forecastView: some View {
+        Group {
+            if service.forecast.isEmpty {
+                VStack(spacing: 8) {
+                    Spacer()
+                    if service.isLoading {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.lcarsOrange)
+                        Text("LOADING FORECAST...")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.lcarsOrange.opacity(0.5))
+                    } else if let error = service.errorMessage {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 24))
+                            .foregroundStyle(Color.lcarsRed)
+                        Text(error.uppercased())
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.lcarsRed)
+                    }
+                    Spacer()
+                }
+                .frame(minHeight: 100)
+            } else {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("7-DAY FORECAST")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color.lcarsPink)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 6)
+                    .padding(.bottom, 2)
+
+                    ForEach(service.forecast) { day in
+                        ForecastDayRow(day: day, tempRange: globalTempRange)
+                        if day.id != service.forecast.last?.id {
+                            Rectangle()
+                                .fill(Color.lcarsPurple.opacity(0.15))
+                                .frame(height: 1)
+                                .padding(.horizontal, 14)
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    // MARK: - Location Search
+
+    private var locationSearchView: some View {
+        VStack(spacing: 0) {
+            // Search bar
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.lcarsOrange.opacity(0.6))
+                TextField("CITY OR ZIP CODE", text: $locationQuery)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Color.lcarsTan)
+                    .textFieldStyle(.plain)
+                    .onSubmit { service.searchLocation(locationQuery) }
+                if service.isLocationSearching {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.7)
+                        .tint(.lcarsOrange)
+                }
+                Button {
+                    showingLocationSearch = false
+                    locationQuery = ""
+                    service.clearLocationSearch()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.lcarsPink.opacity(0.5))
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+
+            Rectangle()
+                .fill(Color.lcarsOrange.opacity(0.15))
+                .frame(height: 1)
+                .padding(.horizontal, 14)
+
+            if service.locationSearchResults.isEmpty && !service.isLocationSearching {
+                Text(locationQuery.isEmpty ? "ENTER LOCATION TO SEARCH" : "NO RESULTS")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Color.lcarsOrange.opacity(0.3))
+                    .padding(.top, 20)
+            } else {
+                VStack(spacing: 1) {
+                    ForEach(service.locationSearchResults) { result in
+                        Button {
+                            service.applyLocation(result)
+                            showingLocationSearch = false
+                            locationQuery = ""
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(result.name.uppercased())
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(Color.lcarsTan)
+                                    Text(result.admin1.map { "\($0), \(result.countryCode.uppercased())" }
+                                         ?? result.countryCode.uppercased())
+                                        .font(.system(size: 9, design: .monospaced))
+                                        .foregroundStyle(Color.lcarsOrange.opacity(0.5))
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.lcarsOrange.opacity(0.3))
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.plain)
+                        if result.id != service.locationSearchResults.last?.id {
+                            Rectangle()
+                                .fill(Color.lcarsPurple.opacity(0.1))
+                                .frame(height: 1)
+                                .padding(.horizontal, 14)
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
+            Spacer()
+        }
+        .frame(minHeight: 100)
+    }
+
     // MARK: - Footer
 
     private var footerView: some View {
         HStack {
-            Text("ROCHESTER, NY")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.lcarsOrange.opacity(0.4))
+            Button {
+                showingLocationSearch.toggle()
+                if !showingLocationSearch {
+                    locationQuery = ""
+                    service.clearLocationSearch()
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(service.location.name)
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.lcarsOrange.opacity(showingLocationSearch ? 0.7 : 0.4))
+                    Image(systemName: "pencil")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Color.lcarsOrange.opacity(0.3))
+                }
+            }
+            .buttonStyle(.plain)
 
             Spacer()
 
@@ -229,7 +329,6 @@ struct WeatherPanelView: View {
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(Color.lcarsOrange.opacity(0.3))
 
-            // Refresh
             Button {
                 service.fetch()
             } label: {
@@ -249,7 +348,6 @@ struct WeatherPanelView: View {
             .disabled(service.isLoading)
             .frame(width: 20)
 
-            // Quit
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
@@ -293,10 +391,10 @@ struct WeatherPanelView: View {
     private var lcarsIconColor: Color {
         switch WeatherCondition.color(for: service.currentCode) {
         case "yellow": return .lcarsOrange
-        case "blue": return .lcarsBlue
-        case "cyan": return .lcarsLtBlue
+        case "blue":   return .lcarsBlue
+        case "cyan":   return .lcarsLtBlue
         case "purple": return .lcarsPurple
-        default: return .lcarsTan
+        default:       return .lcarsTan
         }
     }
 }

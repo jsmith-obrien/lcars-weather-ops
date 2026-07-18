@@ -70,6 +70,48 @@ struct DayForecast: Identifiable {
     }
 }
 
+// MARK: - Location
+
+struct LocationSettings: Codable, Equatable {
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var timezone: String
+
+    static let defaultLocation = LocationSettings(
+        name: "ROCHESTER, NY",
+        latitude: 43.23,
+        longitude: -77.59,
+        timezone: "America/New_York"
+    )
+}
+
+struct GeocodingResult: Codable, Identifiable {
+    let id: Int
+    let name: String
+    let latitude: Double
+    let longitude: Double
+    let timezone: String
+    let countryCode: String
+    let admin1: String?
+
+    var displayName: String {
+        var parts = [name]
+        if let state = admin1 { parts.append(state) }
+        parts.append(countryCode.uppercased())
+        return parts.joined(separator: ", ")
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, latitude, longitude, timezone, admin1
+        case countryCode = "country_code"
+    }
+}
+
+struct GeocodingResponse: Codable {
+    let results: [GeocodingResult]?
+}
+
 // MARK: - Weather Code → SF Symbol + Description
 
 enum WeatherCondition {
